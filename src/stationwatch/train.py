@@ -1,0 +1,100 @@
+"""Training: models, scores, the baseline, one logged run."""
+
+from dataclasses import asdict
+
+import numpy as np
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+from stationwatch.data import FEATURES, LABEL
+from stationwatch.tracking import code_version, log_run
+
+CHOSEN_METRIC = "f1"
+
+
+def build_model(cfg):
+    if cfg.model_type == "logreg":
+        return make_pipeline(
+            StandardScaler(),
+            LogisticRegression(C=cfg.logreg_c, max_iter=1000, random_state=cfg.seed),
+        )
+    return RandomForestClassifier(
+        n_estimators=cfg.forest_trees,
+        max_depth=cfg.forest_max_depth,
+        random_state=cfg.seed,
+        n_jobs=1,
+    )
+
+
+def fit_model(cfg, train):
+    model = build_model(cfg)
+    model.fit(train[FEATURES], train[LABEL])
+    return model
+
+
+def score_predictions(y_true, y_pred):
+    """Scores for the label 1 (station runs empty), plus the counts behind them."""
+    y_true = np.asarray(y_true)
+    y_pred = np.asarray(y_pred)
+    tp = int(((y_true == 1) & (y_pred == 1)).sum())
+    fp = int(((y_true == 0) & (y_pred == 1)).sum())
+    fn = int(((y_true == 1) & (y_pred == 0)).sum())
+    tn = int(((y_true == 0) & (y_pred == 0)).sum())
+    n = tp + fp + fn + tn
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+    return {
+        "n": n,
+        "positives": tp + fn,
+        "accuracy": round((tp + tn) / n, 4),
+        "precision": round(precision, 4),
+        "recall": round(recall, 4),
+        "f1": round(f1, 4),
+        "missed": fn,
+        "false_alarms": fp,
+    }
+
+
+def evaluate(model, threshold, df):
+    chance = model.predict_proba(df[FEATURES])[:, 1]
+    return score_predictions(df[LABEL], (chance >= threshold).astype(int))
+
+
+def baseline_scores(y_train, df):
+    """The most-common-label baseline, scored on the rows in df."""
+    majority = int(np.mean(y_train) >= 0.5)
+    return score_predictions(df[LABEL], np.full(len(df), majority))
+
+
+def run_one(cfg, train, validation, fingerprint, log_path, name):
+    """Fit one model, score it on the validation rows, write the run down."""
+    model = fit_model(cfg, train)
+    record = log_run(
+        log_path,
+        {
+            "name": name,
+            "model_type": cfg.model_type,
+            "settings": asdict(cfg),
+            "data_fingerprint": fingerprint,
+            "code_version": code_version(),
+            "validation": evaluate(model, cfg.threshold, validation),
+        },
+    )
+    return model, record
+
+
+def run_baseline(cfg, train, validation, fingerprint, log_path):
+    return log_run(
+        log_path,
+        {
+            "name": "baseline",
+            "model_type": "baseline",
+            "settings": asdict(cfg),
+            "data_fingerprint": fingerprint,
+            "code_version": code_version(),
+            "validation": baseline_scores(train[LABEL], validation),
+        },
+    )
