@@ -1,0 +1,17 @@
+# secrets
+.env
+
+# run logs (the table is saved in reports/results.csv)
+runs/
+
+# caches and build files
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+*.egg-info/
+build/
+dist/
+.venv/
+.vscode/
