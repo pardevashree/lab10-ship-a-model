@@ -66,6 +66,7 @@ def save_version(root, model, meta):
     (folder / CARD_FILE).write_text(render_card(meta), encoding="utf-8")
     return name
 
+
 def find_matching_version(root, meta):
     """A saved version with the same settings, data and test scores, if any."""
     for name in list_versions(root):
