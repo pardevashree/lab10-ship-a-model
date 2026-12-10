@@ -4,13 +4,15 @@ python -m stationwatch.cli --config configs/base.yaml sweep
 
 import argparse
 import json
+import os
 import sys
 from dataclasses import asdict, fields
 from pathlib import Path
 
 from stationwatch.config import Config, ConfigError, load_config
 from stationwatch.data import fingerprint, load_table, split_data
-from stationwatch.registry import RegistryError, save_version
+from stationwatch.registry import RegistryError, load_version, save_version
+from stationwatch.serve import InputError, failure_message, predict_chance, startup_line
 from stationwatch.tracking import best_run, read_runs, runs_to_table
 from stationwatch.train import (
     CHOSEN_METRIC,
@@ -23,6 +25,17 @@ from stationwatch.train import (
     run_baseline,
     run_one,
 )
+
+EXAMPLE_STATION = {
+    "hour": 8,
+    "weekday": 1,
+    "temp_c": 12,
+    "rain_mm": 0,
+    "capacity": 20,
+    "bikes_now": 3,
+    "event_nearby": 0,
+    "minutes_since_restock": 240,
+}
 
 
 def prepare(cfg):
@@ -149,7 +162,52 @@ def cmd_final(cfg):
     return 0
 
 
-COMMANDS = {"sweep": cmd_sweep, "save": cmd_save, "final": cmd_final}
+def cmd_app_check(cfg):
+    """Write reports/app_check.txt using the same code the app uses."""
+    root = os.environ.get("MODEL_ROOT", cfg.registry_dir)
+    version = os.environ.get("MODEL_VERSION", "latest")
+    model, meta = load_version(root, version)
+    chance = predict_chance(model, EXAMPLE_STATION)
+    try:
+        predict_chance(model, dict(EXAMPLE_STATION, hour=99))
+        out_of_range = "(no error: this should not happen)"
+    except InputError as error:
+        out_of_range = str(error)
+    try:
+        load_version(root, "v9999")
+        missing = "(no error: this should not happen)"
+    except RegistryError as error:
+        missing = failure_message(error)
+    text = "\n".join(
+        [
+            "1. Line printed when the app starts:",
+            startup_line(meta, root),
+            "",
+            "2. One prediction. Inputs used:",
+            json.dumps(EXAMPLE_STATION),
+            f"Chance of running empty: {chance:.0%}",
+            "",
+            "3. Out-of-range input (hour = 99):",
+            out_of_range,
+            "",
+            "4. App started with MODEL_VERSION=v9999:",
+            missing,
+            "",
+        ]
+    )
+    path = Path(cfg.reports_dir) / "app_check.txt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    print(text)
+    return 0
+
+
+COMMANDS = {
+    "sweep": cmd_sweep,
+    "save": cmd_save,
+    "final": cmd_final,
+    "app-check": cmd_app_check,
+}
 
 
 def build_parser():

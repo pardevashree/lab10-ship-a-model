@@ -1,0 +1,12 @@
+1. Line printed when the app starts:
+stationwatch serving v0002 from 'registry' (model sha256 cf67c199305f)
+
+2. One prediction. Inputs used:
+{"hour": 8, "weekday": 1, "temp_c": 12, "rain_mm": 0, "capacity": 20, "bikes_now": 3, "event_nearby": 0, "minutes_since_restock": 240}
+Chance of running empty: 74%
+
+3. Out-of-range input (hour = 99):
+'hour' must be between 5 and 22, got 99.
+
+4. App started with MODEL_VERSION=v9999:
+Cannot start the app: Version 'v9999' was not found in 'registry'. Available versions: v0001, v0002.
