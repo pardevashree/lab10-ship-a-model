@@ -1,0 +1,43 @@
+# Model card: stationwatch v0001
+
+## Intended use
+
+Warn the operations team, one hour ahead, that a bike station may run out of bikes, so a van can be sent early. The model gives a chance between 0 and 1. A warning is raised when the chance is at least 0.5.
+
+Not for: real stations without a new check. The training data is invented.
+
+## Model
+
+- Type: Logistic regression (regularisation C = 1.0)
+- Seed: 42
+- Inputs: hour, weekday, temp_c, rain_mm, capacity, bikes_now, event_nearby, minutes_since_restock
+- Chosen on: f1 of the validation rows
+- Code version: 1cdf09df51b1e0e32da273d04d194b3f8d3c1fb7
+- Libraries: scikit-learn 1.9.1, numpy 2.5.5, Python 3.12.16
+- Model file hash (sha256): cf67c199305f4c7dfc14426c46f13cfe441e3eb388c2f6a782db731ebc5eb9f4
+
+## Data
+
+Invented station-hour records. Stratified split with a fixed seed: 3600 training, 1200 validation, 1200 test rows. About 25% of training rows are labelled 1 (the station ran out of bikes).
+Training rows fingerprint: 24a2a70e280778c7269c8245b7759d8eeba7e21624f9df8c4b64b8df5eefb1e6
+
+## Results
+
+Validation rows (the rows the model was chosen on):
+
+| | Accuracy | Precision | Recall | F1 |
+|---|---|---|---|---|
+| Baseline (most common label) | 0.75 | 0.00 | 0.00 | 0.00 |
+| This model | 0.84 | 0.70 | 0.60 | 0.65 |
+
+The test rows were not scored for this version.
+
+Where it does worst (on the validation rows): of 302 stations that ran empty, the model missed 121. It raised 76 false alarms on 898 stations that did not run empty.
+
+## Limits
+
+- The model has only seen invented data, not real Lakeshore stations.
+- It has not seen other cities, seasons, or hours outside 5 to 22.
+- It does not know about nearby stations or bike moves between them.
+- Its chances were not checked for calibration.
+- It was trained on rows that follow one pattern. If real use changes, re-check it.

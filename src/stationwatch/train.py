@@ -1,6 +1,10 @@
 """Training: models, scores, the baseline, one logged run."""
 
+import platform
+import time
 from dataclasses import asdict, replace
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as package_version
 
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
@@ -12,6 +16,7 @@ from stationwatch.data import FEATURES, LABEL
 from stationwatch.tracking import code_version, log_run
 
 CHOSEN_METRIC = "f1"
+LIBRARIES = ("numpy", "pandas", "scikit-learn", "joblib", "PyYAML", "gradio")
 
 
 def build_model(cfg):
@@ -132,4 +137,46 @@ def repeat_over_seeds(cfg, train, validation, seeds, metric=CHOSEN_METRIC):
         "min": min(values),
         "max": max(values),
         "range": round(max(values) - min(values), 4),
+    }
+
+
+def library_versions():
+    found = {"python": platform.python_version()}
+    for name in LIBRARIES:
+        try:
+            found[name] = package_version(name)
+        except PackageNotFoundError:
+            found[name] = "not installed"
+    return found
+
+
+def build_metadata(
+    cfg,
+    fingerprint,
+    sizes,
+    validation,
+    baseline_validation,
+    name="",
+    seeds=None,
+    test=None,
+    baseline_test=None,
+):
+    """Everything the registry and the model card need to know about a model."""
+    return {
+        "name": name,
+        "settings": asdict(cfg),
+        "features": FEATURES,
+        "metric_chosen_on": CHOSEN_METRIC,
+        "data_fingerprint": fingerprint,
+        "split_sizes": sizes,
+        "code_version": code_version(),
+        "library_versions": library_versions(),
+        "created": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "metrics": {
+            "validation": validation,
+            "baseline_validation": baseline_validation,
+            "validation_seeds": seeds,
+            "test": test,
+            "baseline_test": baseline_test,
+        },
     }

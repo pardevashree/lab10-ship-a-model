@@ -10,6 +10,7 @@ from pathlib import Path
 
 from stationwatch.config import Config, ConfigError, load_config
 from stationwatch.data import fingerprint, load_table, split_data
+from stationwatch.registry import RegistryError, save_version
 from stationwatch.tracking import best_run, read_runs, runs_to_table
 from stationwatch.train import (
     CHOSEN_METRIC,
@@ -17,6 +18,10 @@ from stationwatch.train import (
     repeat_over_seeds,
     run_baseline,
     run_one,
+    baseline_scores, 
+    build_metadata, 
+    evaluate, 
+    fit_model,
 )
 
 
@@ -82,7 +87,24 @@ def cmd_sweep(cfg):
     return 0
 
 
-COMMANDS = {"sweep": cmd_sweep}
+def cmd_save(cfg):
+    """Save a model as a new version. Validation scores only, test not scored."""
+    train, validation, _, fp, sizes = prepare(cfg)
+    model = fit_model(cfg, train)
+    meta = build_metadata(
+        cfg,
+        fp,
+        sizes,
+        evaluate(model, cfg.threshold, validation),
+        baseline_scores(train["runs_empty"], validation),
+        name=f"{cfg.model_type} candidate",
+    )
+    version = save_version(cfg.registry_dir, model, meta)
+    print(f"Saved {version} (test rows not scored)")
+    return 0
+
+
+COMMANDS = {"sweep": cmd_sweep, "save": cmd_save}
 
 
 def build_parser():
@@ -105,7 +127,7 @@ def main(argv=None):
     try:
         cfg = load_config(args.config, overrides=overrides)
         return COMMANDS[args.command](cfg)
-    except (ConfigError, FileNotFoundError) as error:
+    except (ConfigError, RegistryError, FileNotFoundError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
 
