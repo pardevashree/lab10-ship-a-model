@@ -14,14 +14,14 @@ from stationwatch.registry import RegistryError, save_version
 from stationwatch.tracking import best_run, read_runs, runs_to_table
 from stationwatch.train import (
     CHOSEN_METRIC,
+    baseline_scores,
+    build_metadata,
     candidate_configs,
+    evaluate,
+    fit_model,
     repeat_over_seeds,
     run_baseline,
     run_one,
-    baseline_scores, 
-    build_metadata, 
-    evaluate, 
-    fit_model,
 )
 
 
