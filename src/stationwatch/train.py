@@ -1,6 +1,6 @@
 """Training: models, scores, the baseline, one logged run."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
@@ -98,3 +98,38 @@ def run_baseline(cfg, train, validation, fingerprint, log_path):
             "validation": baseline_scores(train[LABEL], validation),
         },
     )
+
+
+def candidate_configs(base):
+    """The sweep: nine runs of two kinds of model."""
+    runs = []
+    for c in (0.1, 1.0, 10.0):
+        cfg = replace(base, model_type="logreg", logreg_c=c)
+        runs.append((f"logreg_c{c}", cfg))
+    cfg = replace(base, model_type="logreg", threshold=0.3)
+    runs.append(("logreg_c1.0_thr0.3", cfg))
+    for depth in (3, 6, 10):
+        cfg = replace(base, model_type="forest", forest_max_depth=depth)
+        runs.append((f"forest_d{depth}", cfg))
+    cfg = replace(base, model_type="forest", forest_max_depth=6, forest_trees=200)
+    runs.append(("forest_d6_t200", cfg))
+    cfg = replace(base, model_type="forest", threshold=0.3)
+    runs.append(("forest_d6_thr0.3", cfg))
+    return runs
+
+
+def repeat_over_seeds(cfg, train, validation, seeds, metric=CHOSEN_METRIC):
+    """Same settings, different model seeds, same split. Mean and range."""
+    values = []
+    for seed in seeds:
+        model = fit_model(replace(cfg, seed=seed), train)
+        values.append(evaluate(model, cfg.threshold, validation)[metric])
+    return {
+        "metric": metric,
+        "seeds": list(seeds),
+        "values": values,
+        "mean": round(float(np.mean(values)), 4),
+        "min": min(values),
+        "max": max(values),
+        "range": round(max(values) - min(values), 4),
+    }

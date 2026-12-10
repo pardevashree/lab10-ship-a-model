@@ -1,10 +1,10 @@
 """Data: load the table, split it once, fingerprint the training rows."""
+
 import hashlib
 
 import pandas as pd
 from bike_data import make_station_hours
 from sklearn.model_selection import train_test_split
-
 
 FEATURES = [
     "hour",

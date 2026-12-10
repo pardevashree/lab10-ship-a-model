@@ -5,6 +5,8 @@ import subprocess
 import time
 from pathlib import Path
 
+import pandas as pd
+
 
 def code_version():
     """The Git commit of the code, or 'unknown'."""
@@ -46,3 +48,18 @@ def best_run(runs, metric="f1"):
         if run["validation"][metric] > best["validation"][metric]:
             best = run
     return best
+
+
+def runs_to_table(runs):
+    """One flat row per run, for reports/results.csv."""
+    rows = []
+    for run in runs:
+        settings = {k: v for k, v in run["settings"].items() if k != "model_type"}
+        row = {"run_id": run["run_id"], "name": run["name"]}
+        row["model_type"] = run["model_type"]
+        row.update(settings)
+        row.update({f"val_{k}": v for k, v in run["validation"].items()})
+        row["data_fingerprint"] = run["data_fingerprint"]
+        row["code_version"] = run["code_version"]
+        rows.append(row)
+    return pd.DataFrame(rows)

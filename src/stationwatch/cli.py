@@ -1,0 +1,114 @@
+"""Commands. Run from the repository root, for example:
+python -m stationwatch.cli --config configs/base.yaml sweep
+"""
+
+import argparse
+import json
+import sys
+from dataclasses import fields
+from pathlib import Path
+
+from stationwatch.config import Config, ConfigError, load_config
+from stationwatch.data import fingerprint, load_table, split_data
+from stationwatch.tracking import best_run, read_runs, runs_to_table
+from stationwatch.train import (
+    CHOSEN_METRIC,
+    candidate_configs,
+    repeat_over_seeds,
+    run_baseline,
+    run_one,
+)
+
+
+def prepare(cfg):
+    """Load the table and split it once. The seed comes from the Config."""
+    train, validation, test = split_data(load_table(), cfg.seed)
+    sizes = {
+        "train": len(train),
+        "validation": len(validation),
+        "test": len(test),
+        "train_positive_rate": round(float(train["runs_empty"].mean()), 4),
+    }
+    return train, validation, test, fingerprint(train), sizes
+
+
+def write_json(path, data):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(data, indent=2, sort_keys=True) + "\n"
+    path.write_text(text, encoding="utf-8")
+
+
+def cmd_sweep(cfg):
+    """Baseline plus nine runs. Uses train and validation rows only."""
+    train, validation, _, fp, _ = prepare(cfg)
+    log_path = Path(cfg.runs_dir) / "runs.jsonl"
+    if log_path.exists():
+        log_path.unlink()  # a sweep always starts a fresh log
+    run_baseline(cfg, train, validation, fp, log_path)
+    for name, run_cfg in candidate_configs(cfg):
+        run_one(run_cfg, train, validation, fp, log_path, name)
+
+    runs = read_runs(log_path)
+    reports = Path(cfg.reports_dir)
+    reports.mkdir(parents=True, exist_ok=True)
+    runs_to_table(runs).to_csv(reports / "results.csv", index=False)
+
+    models = [r for r in runs if r["model_type"] != "baseline"]
+    best = best_run(models, CHOSEN_METRIC)
+    best_cfg = Config(**best["settings"])
+    seeds = repeat_over_seeds(
+        best_cfg, train, validation, [cfg.seed + i for i in range(3)]
+    )
+    margin = max(seeds["range"], 0.01)
+    top = best["validation"][CHOSEN_METRIC]
+    tied = [r["name"] for r in models if r["validation"][CHOSEN_METRIC] >= top - margin]
+    write_json(
+        reports / "choice.json",
+        {
+            "chosen_name": best["name"],
+            "chosen_settings": best["settings"],
+            "metric": CHOSEN_METRIC,
+            "validation": best["validation"],
+            "validation_seeds": seeds,
+            "tie_margin": margin,
+            "effectively_tied": tied,
+            "data_fingerprint": fp,
+        },
+    )
+    print(f"Chosen on validation {CHOSEN_METRIC}: {best['name']} ({top})")
+    print(f"Seeds: mean {seeds['mean']}, range {seeds['min']} to {seeds['max']}")
+    print(f"Effectively tied (within {margin}): {', '.join(tied)}")
+    return 0
+
+
+COMMANDS = {"sweep": cmd_sweep}
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="stationwatch")
+    parser.add_argument("--config", default=None, help="path to a YAML file")
+    for f in fields(Config):
+        parser.add_argument(
+            "--" + f.name.replace("_", "-"),
+            dest=f.name,
+            type=type(f.default),
+            default=None,
+        )
+    parser.add_argument("command", choices=sorted(COMMANDS))
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    overrides = {f.name: getattr(args, f.name) for f in fields(Config)}
+    try:
+        cfg = load_config(args.config, overrides=overrides)
+        return COMMANDS[args.command](cfg)
+    except (ConfigError, FileNotFoundError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

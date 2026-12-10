@@ -48,7 +48,9 @@ class Config:
                 f"got {self.model_type!r}."
             )
         if self.logreg_c <= 0:
-            raise ConfigError(f"Setting 'logreg_c' must be above 0, got {self.logreg_c}.")
+            raise ConfigError(
+                f"Setting 'logreg_c' must be above 0, got {self.logreg_c}."
+            )
         if self.forest_trees < 1:
             raise ConfigError(
                 f"Setting 'forest_trees' must be 1 or more, got {self.forest_trees}."
