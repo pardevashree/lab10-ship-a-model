@@ -47,7 +47,7 @@ def render_card(meta):
         f"- Type: {kind} ({detail})",
         f"- Seed: {s['seed']}",
         f"- Inputs: {', '.join(meta['features'])}",
-        f"- Chosen on: {meta['metric_chosen_on']} of the validation rows",
+        f"- Models were compared on: {meta['metric_chosen_on']} of the validation rows",
         f"- Code version: {meta['code_version']}",
         f"- Libraries: scikit-learn {libs['scikit-learn']}, "
         f"numpy {libs['numpy']}, Python {libs['python']}",
@@ -63,7 +63,7 @@ def render_card(meta):
         "",
         "## Results",
         "",
-        "Validation rows (the rows the model was chosen on):",
+        "Validation rows (the rows used to compare models):",
         "",
     ]
     lines += _table(

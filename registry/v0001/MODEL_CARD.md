@@ -11,8 +11,8 @@ Not for: real stations without a new check. The training data is invented.
 - Type: Logistic regression (regularisation C = 1.0)
 - Seed: 42
 - Inputs: hour, weekday, temp_c, rain_mm, capacity, bikes_now, event_nearby, minutes_since_restock
-- Chosen on: f1 of the validation rows
-- Code version: 1cdf09df51b1e0e32da273d04d194b3f8d3c1fb7
+- Models were compared on: f1 of the validation rows
+- Code version: 0bb8eb5bf704840f267e10c47255c5808d6d0177
 - Libraries: scikit-learn 1.9.1, numpy 2.5.5, Python 3.12.16
 - Model file hash (sha256): cf67c199305f4c7dfc14426c46f13cfe441e3eb388c2f6a782db731ebc5eb9f4
 
@@ -23,7 +23,7 @@ Training rows fingerprint: 24a2a70e280778c7269c8245b7759d8eeba7e21624f9df8c4b64b
 
 ## Results
 
-Validation rows (the rows the model was chosen on):
+Validation rows (the rows used to compare models):
 
 | | Accuracy | Precision | Recall | F1 |
 |---|---|---|---|---|

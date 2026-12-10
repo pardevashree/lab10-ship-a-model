@@ -5,7 +5,7 @@ python -m stationwatch.cli --config configs/base.yaml sweep
 import argparse
 import json
 import sys
-from dataclasses import fields
+from dataclasses import asdict, fields
 from pathlib import Path
 
 from stationwatch.config import Config, ConfigError, load_config
@@ -104,7 +104,52 @@ def cmd_save(cfg):
     return 0
 
 
-COMMANDS = {"sweep": cmd_sweep, "save": cmd_save}
+def cmd_final(cfg):
+    """Score the test rows once, for the chosen model only, and save a version."""
+    reports = Path(cfg.reports_dir)
+    choice_file = reports / "choice.json"
+    if not choice_file.exists():
+        raise ConfigError(f"{choice_file} not found. Run the sweep first.")
+    choice = json.loads(choice_file.read_text(encoding="utf-8"))
+    chosen = Config(**choice["chosen_settings"])
+    train, validation, test, fp, sizes = prepare(chosen)
+    if fp != choice["data_fingerprint"]:
+        raise ConfigError("The training rows changed since the sweep. Run it again.")
+    model = fit_model(chosen, train)
+    val = evaluate(model, chosen.threshold, validation)
+    base_val = baseline_scores(train["runs_empty"], validation)
+    test_scores = evaluate(model, chosen.threshold, test)
+    base_test = baseline_scores(train["runs_empty"], test)
+    meta = build_metadata(
+        chosen,
+        fp,
+        sizes,
+        val,
+        base_val,
+        name=choice["chosen_name"],
+        seeds=choice["validation_seeds"],
+        test=test_scores,
+        baseline_test=base_test,
+    )
+    version = save_version(chosen.registry_dir, model, meta)
+    write_json(
+        reports / "final.json",
+        {
+            "version": version,
+            "chosen_name": choice["chosen_name"],
+            "settings": asdict(chosen),
+            "validation": val,
+            "validation_seeds": choice["validation_seeds"],
+            "test": test_scores,
+            "baseline_test": base_test,
+            "data_fingerprint": fp,
+        },
+    )
+    print(f"Saved {version}. Test scores: {test_scores}")
+    return 0
+
+
+COMMANDS = {"sweep": cmd_sweep, "save": cmd_save, "final": cmd_final}
 
 
 def build_parser():

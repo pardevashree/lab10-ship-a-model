@@ -1,0 +1,63 @@
+{
+  "baseline_test": {
+    "accuracy": 0.7483,
+    "f1": 0.0,
+    "false_alarms": 0,
+    "missed": 302,
+    "n": 1200,
+    "positives": 302,
+    "precision": 0.0,
+    "recall": 0.0
+  },
+  "chosen_name": "logreg_c1.0_thr0.3",
+  "data_fingerprint": "24a2a70e280778c7269c8245b7759d8eeba7e21624f9df8c4b64b8df5eefb1e6",
+  "settings": {
+    "forest_max_depth": 6,
+    "forest_trees": 100,
+    "logreg_c": 1.0,
+    "model_type": "logreg",
+    "registry_dir": "registry",
+    "reports_dir": "reports",
+    "runs_dir": "runs",
+    "seed": 42,
+    "threshold": 0.3
+  },
+  "test": {
+    "accuracy": 0.835,
+    "f1": 0.7054,
+    "false_alarms": 133,
+    "missed": 65,
+    "n": 1200,
+    "positives": 302,
+    "precision": 0.6405,
+    "recall": 0.7848
+  },
+  "validation": {
+    "accuracy": 0.8208,
+    "f1": 0.6834,
+    "false_alarms": 145,
+    "missed": 70,
+    "n": 1200,
+    "positives": 302,
+    "precision": 0.6154,
+    "recall": 0.7682
+  },
+  "validation_seeds": {
+    "max": 0.6834,
+    "mean": 0.6834,
+    "metric": "f1",
+    "min": 0.6834,
+    "range": 0.0,
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "values": [
+      0.6834,
+      0.6834,
+      0.6834
+    ]
+  },
+  "version": "v0002"
+}
