@@ -66,6 +66,19 @@ def save_version(root, model, meta):
     (folder / CARD_FILE).write_text(render_card(meta), encoding="utf-8")
     return name
 
+def find_matching_version(root, meta):
+    """A saved version with the same settings, data and test scores, if any."""
+    for name in list_versions(root):
+        text = (Path(root) / name / METADATA_FILE).read_text(encoding="utf-8")
+        saved = json.loads(text)
+        if (
+            saved["settings"] == meta["settings"]
+            and saved["data_fingerprint"] == meta["data_fingerprint"]
+            and saved["metrics"]["test"] == meta["metrics"]["test"]
+        ):
+            return name
+    return None
+
 
 def resolve_version(root, version):
     versions = list_versions(root)

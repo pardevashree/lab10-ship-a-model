@@ -11,7 +11,12 @@ from pathlib import Path
 
 from stationwatch.config import Config, ConfigError, load_config
 from stationwatch.data import fingerprint, load_table, split_data
-from stationwatch.registry import RegistryError, load_version, save_version
+from stationwatch.registry import (
+    RegistryError,
+    find_matching_version,
+    load_version,
+    save_version,
+)
 from stationwatch.serve import InputError, failure_message, predict_chance, startup_line
 from stationwatch.tracking import best_run, read_runs, runs_to_table
 from stationwatch.train import (
@@ -144,7 +149,9 @@ def cmd_final(cfg):
         test=test_scores,
         baseline_test=base_test,
     )
-    version = save_version(chosen.registry_dir, model, meta)
+    version = find_matching_version(cfg.registry_dir, meta)
+    if version is None:
+        version = save_version(cfg.registry_dir, model, meta)
     write_json(
         reports / "final.json",
         {
@@ -158,7 +165,7 @@ def cmd_final(cfg):
             "data_fingerprint": fp,
         },
     )
-    print(f"Saved {version}. Test scores: {test_scores}")
+    print(f"Final model is {version}. Test scores: {test_scores}")
     return 0
 
 
