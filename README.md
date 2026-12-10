@@ -75,6 +75,8 @@ Each version folder holds `model.joblib`, `metadata.json` (settings, metrics, da
         $env:MODEL_VERSION = "v0002"
         python -m stationwatch.serve
 
+        In cmd, use: set MODEL_ROOT=registry and set MODEL_VERSION=v0002
+
 Then open http://127.0.0.1:7860. The app prints which version it serves when it starts. If you save a new version and forget to change `MODEL_VERSION`, the app keeps serving the old one. I ship **v0002**. `reports/app_check.txt` shows the start line, one prediction and the two clear error messages.
 
 ## Tests
